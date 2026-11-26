@@ -4,9 +4,9 @@
 
 - `app.py`: Flask web application exposing `/` and `/health` on port `5000`.
 - `requirements.txt`: Python dependencies (`flask`).
-- `Dockerfile`: Containerizes the Flask app using `python:3.11-slim`.
+- `Dockerfile`: Containerizes the Flask app using `python:3.12-slim` and runs as a non-root user (`appuser`).
 - `.dockerignore`: Excludes unnecessary files from the Docker build context.
-- `.github/workflows/build.yml`: GitHub Actions workflow that builds the Docker image on every push.
+- `.github/workflows/build.yml`: GitHub Actions workflow that builds the Docker image on every push, runs the container, and verifies `/health`.
 
 ## Running with Docker
 
@@ -42,21 +42,52 @@ Hello from DevOps!
 
 ## CI Workflow
 
-The GitHub Actions workflow in `.github/workflows/build.yml` runs on every `push` to any branch and executes:
+The GitHub Actions workflow in `.github/workflows/build.yml` runs on every `push` to any branch and:
 
-```bash
-docker build -t devops-flask-app:${{ github.sha }} .
-```
+1. Builds the Docker image:
+   ```bash
+   docker build -t devops-flask-app:${{ github.sha }} .
+   ```
+2. Runs the container and verifies `http://localhost:5000/health` responds successfully.
 
 ## Task 4: Find and Fix the Bugs
 
-> **Note:** In the provided assignment PDF, the teammate's broken code/Dockerfile snippet for Task 4 was omitted.
+Teammate's broken `Dockerfile` and run command:
 
-Common reasons a Dockerized Flask app cannot be reached (and their fixes) include:
+```dockerfile
+FORM python:3.12-slim
+WORKDIR /app
+COPY . .
+RUN pip install -r requirement.txt
+CMD ["python", "app.py"]
+```
 
-1. **Flask bound to `127.0.0.1` instead of `0.0.0.0`**: Inside a container, `127.0.0.1` only listens on the container's loopback interface, making it unreachable from the host. **Fix:** `app.run(host="0.0.0.0", port=5000)`.
-2. **Missing port publishing (`-p 5000:5000`)**: Running `docker run` without `-p` does not forward host traffic to the container. **Fix:** `docker run -p 5000:5000 ...`.
-3. **Port mismatch between `app.py`, `EXPOSE`, and `-p`**: E.g., Flask listening on `5000` while `-p 8000:8000` is used. **Fix:** Ensure the container port in `-p <host>:<container>` matches Flask's port (`5000`).
+```bash
+docker run -p 5000:8080 myapp
+```
+
+### Problems and Fixes
+
+1. **`FORM python:3.12-slim` (Invalid Dockerfile instruction)**
+   - **Problem:** `FORM` is a typo; Docker does not recognize it and fails to build (`unknown instruction: FORM`).
+   - **Fix:** Change `FORM` to `FROM`:
+     ```dockerfile
+     FROM python:3.12-slim
+     ```
+
+2. **`RUN pip install -r requirement.txt` (Wrong filename)**
+   - **Problem:** `requirement.txt` is singular, whereas the project file is `requirements.txt` (plural). `pip` fails with `No such file or directory`.
+   - **Fix:** Use the correct filename `requirements.txt`:
+     ```dockerfile
+     RUN pip install --no-cache-dir -r requirements.txt
+     ```
+
+3. **`docker run -p 5000:8080 myapp` (Container port mismatch)**
+   - **Problem:** `app.py` listens on port `5000` (`app.run(host="0.0.0.0", port=5000)`), not `8080`. Forwarding host port `5000` to container port `8080` sends traffic to a port where nothing is listening, so the app cannot be reached.
+   - **Fix:** Map host port `5000` to container port `5000` (and document `EXPOSE 5000` in the `Dockerfile`):
+     ```bash
+     docker run -p 5000:5000 myapp
+     ```
 
 ## Pushing to GitHub
 
