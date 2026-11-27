@@ -22,21 +22,13 @@ Run the container, mapping port `5000` on the host to port `5000` in the contain
 docker run -d -p 5000:5000 --name flask-app devops-flask-app
 ```
 
-Verify the health endpoint:
+Verify the endpoints:
 
 ```bash
-curl http://localhost:5000/health
-```
-
-Expected output (verified locally against `app.py`):
-
-```json
+$ curl http://localhost:5000/health
 {"status":"ok"}
-```
 
-Root endpoint check (`curl http://localhost:5000/`):
-
-```text
+$ curl http://localhost:5000/
 Hello from DevOps!
 ```
 
@@ -88,13 +80,3 @@ docker run -p 5000:8080 myapp
      ```bash
      docker run -p 5000:5000 myapp
      ```
-
-## Pushing to GitHub
-
-This folder is initialized as a Git repository. To push to a public GitHub repository:
-
-```bash
-git remote add origin https://github.com/<your-username>/<your-repo>.git
-git branch -M main
-git push -u origin main
-```
